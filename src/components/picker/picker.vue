@@ -136,7 +136,7 @@
             let wheelWrapper = this.$refs.wheelWrapper
             for (let i = 0; i < this.finalData.length; i++) {
               this._createWheel(wheelWrapper, i).enable()
-              this.wheels[i].wheelTo(this._indexes[i])
+              this._wheelTo(this.wheels[i], this._indexes[i])
             }
             this.dirty && this._destroyExtraWheels()
             this.dirty = false
@@ -144,7 +144,7 @@
         } else {
           for (let i = 0; i < this.finalData.length; i++) {
             this.wheels[i].enable()
-            this.wheels[i].wheelTo(this._indexes[i])
+            this._wheelTo(this.wheels[i], this._indexes[i])
           }
         }
       },
@@ -165,8 +165,8 @@
           this.$nextTick(() => {
             const wheelWrapper = this.$refs.wheelWrapper
             this.finalData.forEach((item, i) => {
-              this._createWheel(wheelWrapper, i)
-              this.wheels[i].wheelTo(this._indexes[i])
+              const wheel = this._createWheel(wheelWrapper, i)
+              this._wheelTo(wheel, this._indexes[i])
             })
             this._destroyExtraWheels()
           })
@@ -206,15 +206,18 @@
           this.$nextTick(() => {
             // recreate wheel so that the wrapperHeight will be correct.
             wheel = this._createWheel(wheelWrapper, index)
-            wheel.wheelTo(dist)
+            this._wheelTo(wheel, dist)
           })
         }
         return dist
       },
       scrollTo(index, dist) {
-        const wheel = this.wheels[index]
         this._indexes[index] = dist
+        this._wheelTo(this.wheels[index], dist)
+      },
+      _wheelTo(wheel, dist) {
         wheel.wheelTo(dist)
+        this._updateItemClass(wheel)
       },
       refresh() {
         this.$nextTick(() => {
@@ -236,6 +239,7 @@
             useTransition: USE_TRANSITION
           })
           wheel.on('scrollEnd', () => {
+            this._updateItemClass(wheel)
             this.$emit(EVENT_CHANGE, i, this._getSelectIndex(wheel))
           })
         } else {
@@ -279,6 +283,22 @@
           }
         }
         return selectedIndex
+      },
+      _updateItemClass(wheel) {
+        const items = Array.from(wheel.items)
+        const selectedIndex = this._getSelectIndex(wheel)
+        items.forEach((item, index) => {
+          item.classList.remove('cube-picker-wheel-item_active')
+          item.classList.remove('cube-picker-wheel-item_top')
+          item.classList.remove('cube-picker-wheel-item_bottom')
+          if (index === selectedIndex) {
+            item.classList.add('cube-picker-wheel-item_active')
+          } else if (index === selectedIndex - 1) {
+            item.classList.add('cube-picker-wheel-item_top')
+          } else if (index === selectedIndex + 1) {
+            item.classList.add('cube-picker-wheel-item_bottom')
+          }
+        })
       }
     },
     beforeDestroy() {

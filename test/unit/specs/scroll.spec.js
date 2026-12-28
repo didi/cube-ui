@@ -43,6 +43,54 @@ describe('Scroll', () => {
       .to.equal('我是第 4 行')
   })
 
+  function createScrollParent() {
+    return new Vue({
+      data: {items: data, visible: true},
+      render(h) {
+        return this.visible
+          ? h(Scroll, {ref: 'list', props: {data: this.items, options: {pullDownRefresh: true}}})
+          : h('div')
+      }
+    }).$mount()
+  }
+
+  it('should refresh only once for consecutive data updates', async () => {
+    const parent = createScrollParent()
+    try {
+      const list = parent.$refs.list
+      const forceUpdate = sinon.spy(list, 'forceUpdate')
+      // Use separate ticks so Vue invokes the data watcher twice.
+      parent.items = data.concat('first')
+      await parent.$nextTick()
+      parent.items = parent.items.concat('second')
+      await parent.$nextTick()
+
+      await new Promise(resolve => setTimeout(resolve, list.refreshDelay + 10))
+      expect(forceUpdate).to.have.been.calledOnce
+      expect(forceUpdate).to.have.been.calledWith(true)
+    } finally {
+      parent.$destroy()
+    }
+  })
+
+  it('should cancel pending data refreshes when destroyed', async () => {
+    const parent = createScrollParent()
+    try {
+      const list = parent.$refs.list
+      const forceUpdate = sinon.spy(list, 'forceUpdate')
+      parent.items = data.concat('new item')
+      await parent.$nextTick()
+      expect(list.data).to.equal(parent.items)
+      parent.visible = false
+      await parent.$nextTick()
+      expect(parent.$refs.list).to.be.undefined
+      await new Promise(resolve => setTimeout(resolve, list.refreshDelay + 10))
+      expect(forceUpdate).not.to.have.been.called
+    } finally {
+      parent.$destroy()
+    }
+  })
+
   it('should trigger pullingDown', function (done) {
     this.timeout(10000)
 
@@ -156,6 +204,20 @@ describe('Scroll', () => {
         done()
       }, 400)
     }, 150)
+  })
+
+  it('should ignore a pending pull-up result after destruction', async () => {
+    vm = createScroll({data, options: {pullUpLoad: true}})
+    await vm.$nextTick()
+    const list = vm
+    list.scroll.trigger('pullingUp')
+    expect(list.isPullUpLoad).to.be.true
+    const refresh = sinon.spy(list, 'refresh')
+    list.$parent.destroy()
+    vm = null
+
+    await list.forceUpdate(true)
+    expect(refresh).not.to.have.been.called
   })
 
   it('should trigger pullingUp', function (done) {
