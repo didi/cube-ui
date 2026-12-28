@@ -193,6 +193,36 @@ describe('Picker', () => {
     })
   })
 
+  it('should update item classes after positioning a wheel', async () => {
+    vm = createPicker({data: [data1], selectedIndex: [1]})
+    const itemsWithClass = state => Array.from(
+      vm.$el.querySelectorAll(`.cube-picker-wheel-item_${state}`),
+      item => item.textContent
+    )
+
+    vm.show()
+    await vm.$nextTick()
+    expect(itemsWithClass('active')).to.deep.equal(['蚂蚁'])
+    expect(itemsWithClass('top')).to.deep.equal(['剧毒'])
+    expect(itemsWithClass('bottom')).to.deep.equal(['幽鬼'])
+
+    vm.scrollTo(0, 0)
+    expect(itemsWithClass('active')).to.deep.equal(['剧毒'])
+    expect(itemsWithClass('top')).to.deep.equal([])
+    expect(itemsWithClass('bottom')).to.deep.equal(['蚂蚁'])
+
+    vm.setData([data2], [4])
+    await vm.$nextTick()
+    expect(itemsWithClass('active')).to.deep.equal(['辅助'])
+    expect(itemsWithClass('top')).to.deep.equal(['爆发'])
+    expect(itemsWithClass('bottom')).to.deep.equal([])
+
+    vm.refillColumn(0, [data2[4], data2[0]])
+    await vm.$nextTick()
+    expect(itemsWithClass('active')).to.deep.equal(['辅助'])
+    expect(itemsWithClass('bottom')).to.deep.equal(['输出'])
+  })
+
   it('should refill correct', function (done) {
     this.timeout(10000)
     vm = createPicker({
